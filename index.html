@@ -427,8 +427,46 @@ function next(){
   renderStars();
   ({see:qSee,hear:qHear,spell:qSpell})[G.mode](G.items[G.i]);
 }
+/* ---------- fireworks ---------- */
+const FW={cv:null,ctx:null,parts:[],raf:0};
+function fwInit(){
+  if(FW.cv) return;
+  const cv=document.createElement("canvas"); cv.id="fw";
+  cv.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:150";
+  document.body.appendChild(cv); FW.cv=cv; FW.ctx=cv.getContext("2d");
+  const size=()=>{ const r=window.devicePixelRatio||1; cv.width=innerWidth*r; cv.height=innerHeight*r; FW.ctx.setTransform(r,0,0,r,0,0); };
+  size(); addEventListener("resize",size);
+}
+const FW_COLORS=["#ee6f93","#f6b73c","#58a84a","#3a9bcb","#a77fd6","#ff8a5c","#ffd84d"];
+function burst(x,y,n=46){
+  const base=FW_COLORS[rnd(FW_COLORS.length)];
+  for(let i=0;i<n;i++){
+    const a=Math.PI*2*i/n+Math.random()*.2, sp=3.2+Math.random()*3.6;
+    FW.parts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,decay:.012+Math.random()*.012,
+      r:3+Math.random()*3,c:Math.random()<.6?base:FW_COLORS[rnd(FW_COLORS.length)],star:Math.random()<.25});
+  }
+  if(!FW.raf) FW.raf=requestAnimationFrame(fwTick);
+}
+function fireworks(){
+  fwInit();
+  const w=innerWidth,h=innerHeight;
+  const spots=[[.5,.32],[.22,.28],[.78,.26],[.35,.15],[.65,.18]];
+  spots.forEach(([fx,fy],i)=>setTimeout(()=>{ burst(w*fx+(Math.random()-.5)*60, h*fy+(Math.random()-.5)*40); tone([900+rnd(500)],.05,"triangle"); }, i*140));
+}
+function drawStar(c,x,y,r){ c.beginPath(); for(let i=0;i<10;i++){ const a=Math.PI/5*i-Math.PI/2, rr=i%2?r*.45:r; c.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr);} c.closePath(); c.fill(); }
+function fwTick(){
+  const c=FW.ctx; c.clearRect(0,0,innerWidth,innerHeight);
+  FW.parts=FW.parts.filter(p=>p.life>0);
+  for(const p of FW.parts){
+    p.vx*=.97; p.vy=p.vy*.97+.09; p.x+=p.vx; p.y+=p.vy; p.life-=p.decay;
+    c.globalAlpha=Math.max(0,p.life); c.fillStyle=p.c;
+    if(p.star) drawStar(c,p.x,p.y,p.r*1.8); else { c.beginPath(); c.arc(p.x,p.y,p.r*Math.max(.3,p.life),0,7); c.fill(); }
+  }
+  c.globalAlpha=1;
+  if(FW.parts.length || FW.pending){ FW.raf=requestAnimationFrame(fwTick); } else { FW.raf=0; c.clearRect(0,0,innerWidth,innerHeight); }
+}
 function correct(){
-  ding();
+  ding(); fireworks();
   if(!G.wrongNow) G.firstTry++;
   G.i++; renderStars();
   setTimeout(next, 900);
